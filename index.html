@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Anonymous Call - FREE</title>
+    <script src="https://unpkg.com/sip.js@0.21.2/dist/sip.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .container {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 40px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        h1 { 
+            color: white; 
+            text-align: center; 
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+        input {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 15px;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            font-size: 18px;
+            margin-bottom: 20px;
+        }
+        input::placeholder { color: rgba(255,255,255,0.7); }
+        button {
+            width: 100%;
+            padding: 18px;
+            background: linear-gradient(45deg, #00d4aa, #00b894);
+            color: white;
+            border: none;
+            border-radius: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        button:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(0,212,170,0.4); }
+        button:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        .status {
+            text-align: center;
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: bold;
+        }
+        .success { background: rgba(0,255,127,0.2); color: #00ff7f; }
+        .calling { background: rgba(255,193,7,0.2); color: #ffc107; }
+        .error { background: rgba(255,82,82,0.2); color: #ff5252; }
+        .info { background: rgba(33,150,243,0.2); color: #2196f3; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔥 Anonymous Call</h1>
+        <input type="tel" id="phoneNumber" placeholder="📱 +1XXXXXXXXXX" />
+        <button onclick="makeCall()">📞 Call FREE & Anonymous</button>
+        <div id="status" class="status info">Ready to call anyone!</div>
+    </div>
+
+    <script>
+        // === YOUR FREE SIP2SIP CREDENTIALS (Get at sip2sip.info) ===
+        const SIP_CONFIG = {
+            uri: 'sip:YOUR_USERNAME@sip2sip.info',
+            authorizationUser: 'YOUR_USERNAME',
+            password: 'YOUR_PASSWORD',
+            wsServers: ['wss://sip2sip.info/ws']
+        };
+
+        let ua, currentCall;
+
+        async function makeCall() {
+            const phoneNumber = document.getElementById('phoneNumber').value;
+            if (!phoneNumber) return updateStatus('Enter phone number!', 'error');
+
+            updateStatus('🔄 Initializing call...', 'calling');
+            
+            try {
+                // Get microphone access
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                
+                // Create SIP User Agent
+                ua = new SIP.UA({
+                    ...SIP_CONFIG,
+                    sessionDescriptionHandlerFactoryOptions: {
+                        constraints: { audio: true, video: false }
+                    }
+                });
+
+                ua.start();
+
+                ua.on('registered', () => {
+                    updateStatus('✅ Connected! Calling...', 'calling');
+                    
+                    // Call ANY phone number via SIP2SIP gateway
+                    const target = SIP.UserAgent.makeURI(`sip:${phoneNumber}@sip2sip.info`);
+                    currentCall = ua.invite(target);
+                });
+
+                currentCall = ua.invite(SIP.UserAgent.makeURI(`sip:${phoneNumber}@sip2sip.info`));
+
+                currentCall.stateChange.addListener((state) => {
+                    if (state === SIP.SessionState.Established) {
+                        updateStatus('🟢 CALL CONNECTED! 🎉', 'success');
+                    } else if (state === SIP.SessionState.Terminated) {
+                        updateStatus('📞 Call ended', 'info');
+                    }
+                });
+
+            } catch (error) {
+                updateStatus('❌ ' + error.message, 'error');
+            }
+        }
+
+        function updateStatus(message, type) {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+        }
+
+        // Hangup
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && currentCall) {
+                currentCall.bye();
+            }
+        });
+    </script>
+</body>
+</html>
